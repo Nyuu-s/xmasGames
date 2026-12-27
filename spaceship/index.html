@@ -175,12 +175,13 @@ const CONFIG = {
   lostSays: 'Nous pourrions vous aider, mais nous ne vous trouvons pas. Utilisez votre système de navigation pour nous envoyer vos coordonnées.',
   welcomeSays: 'Nous avons reçu vos coordonnées ! Notre vaisseau de secours part à l’instant. C’est notre plus rapide, mais le voyage dure 50 ans.',
   // The override sequence is the eight symbols read from the planet closest to the Sun to the farthest: CoSMoS NeBULa.
-  // Inner planets: write these names on your four papers. Each refusal on the radio chats about one of them, in random order.
+  // Inner planets. Every world that refuses talks about one of them (random order) and tells its number: the number of the element in sym.
+  // not: worlds that never say it, because it would contradict their own excuse
   mentions: [
-    {planet:'Mercure', sym:'Co', says:'Au fait, c’est vrai qu’un jour sur Mercure dure plus longtemps que son année ? Mes enfants n’iraient jamais au lit.'},
-    {planet:'Vénus',   sym:'S',  says:'Vous savez, ma grand-mère veut prendre sa retraite sur Vénus. Elle aime avoir bien chaud.'},
-    {planet:'Terre',   sym:'Mo', says:'C’est drôle, j’ai rêvé de la Terre cette nuit. De l’eau tombait du ciel !'},
-    {planet:'Mars',    sym:'S',  says:'Ah, j’ai toujours voulu voir un coucher de Soleil sur Mars. On dit qu’il est bleu.'}
+    {planet:'Mercure', sym:'Co', not:['51 Pegasi b'], says:'La dernière fois que nous avons répondu à un SOS, il venait de Mercure : 27 vaisseaux envoyés, aucun n’est revenu.'},
+    {planet:'Vénus',   sym:'S',  not:['51 Pegasi b','TrES-2 b','HD 189733 b'], says:'Nous en sommes au même point que Vénus : 16 vaisseaux fondus.'},
+    {planet:'Terre',   sym:'Mo', says:'Nous avons aussi appelé la Terre pour vous. Vous êtes numéro 42 dans la file d’attente.'},
+    {planet:'Mars',    sym:'S',  not:['51 Pegasi b'], says:'Et nos 16 derniers pilotes regardent une série sur Mars. Ils ne veulent pas être dérangés.'}
   ],
   // Outer planets: each number is shown when that propulsion module is repaired (10 igniters, 5 in each tank, 92% power, 57 bar). The mini-games are built around these numbers
   plan: [{planet:'Jupiter', sym:'Ne'}, {planet:'Saturne', sym:'B'}, {planet:'Uranus', sym:'U'}, {planet:'Neptune', sym:'La'}],
@@ -282,10 +283,11 @@ const STN='Station spatiale',tgt=()=>S.chain[4],seq=a=>a.map(m=>m.sym).join('').
 
 /* ---------- state ---------- */
 const STEPS=['intro','alert','doors','mix','walk','repair','helm','end'];
-const FRESH=()=>({step:'intro',air:CONFIG.oxygenSeconds,door:0,black:0,mix:[40,45],key:false,on:false,sos:false,heard:{},met:{},sky:null,ant:0,emer:'',five:[],pow:false,net:null,boot:0,fix:0,ice:0,sent:0,idea:0,res:CONFIG.airReserve*60,egg:0,pv:6,cp:null,mod:{},tank:[10,0,0],neon:null,valve:null,qs:[],atom:false,talk:mix([0,1,2,3]),notes:mix([...PLANETS]).map(p=>({p,s:''})),...worlds(),lit:0,crash:0,h:0});
+const FRESH=()=>({step:'intro',air:CONFIG.oxygenSeconds,door:0,black:0,mix:[40,45],key:false,on:false,sos:false,heard:{},met:{},sky:null,ant:0,emer:'',five:[],pow:false,net:null,boot:0,fix:0,ice:0,sent:0,idea:0,res:CONFIG.airReserve*60,egg:0,pv:6,cp:null,mod:{},tank:[10,0,0],neon:null,valve:null,qs:[],atom:false,notes:mix([...PLANETS]).map(p=>({p,s:''})),...worlds(),lit:0,crash:0,h:0});
 const past=k=>STEPS.indexOf(S.step)>=STEPS.indexOf(k),radioOk=()=>S.chain.every(n=>S.heard[n]),aligned=()=>S.lit>2,navOk=()=>aligned()&&S.fix>6,codeOk=()=>S.boot>1,modsOk=()=>Object.keys(MOD).every(k=>S.mod[k]);
 const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const worlds=()=>{const no=mix(CONFIG.worlds.filter(w=>!w.welcome).map(w=>w.name)),yes=mix(CONFIG.worlds.filter(w=>w.welcome).map(w=>w.name));return{chain:[...no.slice(0,4),yes[0]],silent:mix([...no.slice(4),...yes.slice(1)])}};
+const fits=(t,c)=>t.every((m,i)=>!CONFIG.mentions[m].not?.includes(c[i])),pairs=c=>{let t,n=0;do t=mix([0,1,2,3]);while(!fits(t,c)&&++n<999);return t};
+const worlds=()=>{const no=mix(CONFIG.worlds.filter(w=>!w.welcome).map(w=>w.name)),yes=mix(CONFIG.worlds.filter(w=>w.welcome).map(w=>w.name));const chain=[...no.slice(0,4),yes[0]];return{chain,talk:pairs(chain),silent:mix([...no.slice(4),...yes.slice(1)])}};
 let S=FRESH(),room='',stop=()=>{};
 const save=()=>{try{localStorage.setItem('mc2',JSON.stringify(S))}catch{}};
 const say=t=>{$('say').textContent=t};
@@ -299,7 +301,7 @@ const HINTS={
  cables:['Touche un câble pour le tourner. Chaque lampe a besoin du courant de la batterie.','Un câble ne finit jamais contre le mur. Commence par les coins et les bords, il n’y a qu’une façon de les placer.','FIX'],
  sky:['Tourne jusqu’à ce que la barre de la balise soit pleine. Le motif est alors juste devant toi. Trace-le d’étoile en étoile.','OUTLINE'],
  lock:[],
- papers:['Quelqu’un a épinglé des notes sur le pilote automatique au tableau. Il est dans la salle de contrôle, à droite.','Chaque planète cache un nombre entier de 1 à 118. Le tableau périodique transforme ce nombre en symbole.','Les quatre modules de propulsion portent des noms de planètes. Chacun affiche un nombre quand il fonctionne.','Pour les quatre autres, réécoute les refus à la radio. Chacun parle d’une planète qui n’est pas sur ton antenne.','Certains indices ne sont pas sur cet écran. Regarde autour de toi, dans le monde réel.','Sur le tableau, touche un papier, puis un élément pour y écrire son symbole. Touche un deuxième papier pour échanger les deux.','Quelqu’un a dessiné le Soleil sur le tableau. Mets la planète la plus proche à côté, puis les autres, de plus en plus loin.','Lis les huit symboles en partant du Soleil, comme un seul long mot de 12 lettres.'],
+ papers:['Quelqu’un a épinglé des notes sur le pilote automatique au tableau. Il est dans la salle de contrôle, à droite.','Chaque planète cache un nombre entier de 1 à 118. Le tableau périodique transforme ce nombre en symbole.','Les quatre modules de propulsion portent des noms de planètes. Chacun affiche un nombre quand il fonctionne.','Pour les quatre autres, réécoute les refus à la radio. Chacun parle d’une planète qui n’est pas sur ton antenne, et y compte quelque chose.','Sur le tableau, touche un papier, puis un élément pour y écrire son symbole. Touche un deuxième papier pour échanger les deux.','Quelqu’un a dessiné le Soleil sur le tableau. Mets la planète la plus proche à côté, puis les autres, de plus en plus loin.','Lis les huit symboles en partant du Soleil, comme un seul long mot de 12 lettres.'],
  helm:['Rien ne se passe tant que tu ne touches pas l’écran. Ensuite, relâche pour descendre et maintiens pour monter. Plus on est près du trou noir, plus les années passent vite dehors.','Reste juste au-dessus de la ligne rouge avec de petits appuis. Les orbites hautes sont sûres, mais trop lentes pour notre air.','Remonte vers l’année 48. Trop tôt, et le temps se traîne à nouveau. Le vaisseau de secours attend 10 ans.','Sur l’orbite extérieure, on va plus vite que le vaisseau de secours. Maintiens pour y rester, et on le rattrape par derrière.'],
  end:['Ouvre-le !']};
 const hintsNow=()=>roomHints?roomHints():room=='cables'?HINTS.cables:S.step=='doors'?[Q()?.hint||'Réfléchis bien.']:S.step=='helm'&&room!='sling'?(S.idea?['Le poste de pilotage est juste devant ton siège.']:['50 ans pour eux, environ une heure pour nous. Qui a dit que les deux horloges devaient tourner à la même vitesse ?','Dehors, quelque chose courbe la lumière. Et le temps aussi.','Regarde le trou noir de plus près, à travers le pare-brise.']):S.step!='repair'?HINTS[S.step]:room=='sky'||room=='cables'?HINTS[room]:room=='comm'?S.tuning?HINTS.tune:!S.sos?[...HINTS.aim,'Un des dix points est une station spatiale. Personne d’autre ne sait encore qu’on existe.']:['La station a nommé cinq mondes. Pointe l’antenne vers chacun d’eux.','Chaque refus nomme un autre monde à essayer. Retiens aussi tout le reste de ce qu’ils disent.','Écoute les cinq avant de quitter la radio.']
@@ -915,6 +917,7 @@ function start(d){let s=d;if(!s?.step)try{s=JSON.parse(localStorage.getItem('mc2
  if(s&&s.sent==null)s.sent=s.fix>6?1:0;
  if(s&&!s.chain){s.sky=null;s.sos=false;s.heard={};s.met={};s.five=[];s.on=!!(s.on&&s.key)}
  if(s&&STEPS.includes(s.step))S={...FRESH(),...s};
+ if(!fits(S.talk,S.chain))S.talk=pairs(S.chain);
  show({alert:'hub',repair:'hub',helm:'hub'}[S.step]||S.step)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S);hot?.ready?hot.ready(start):start(hot?.data);
 }
